@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>インターバルウォーキング</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, 'Hiragino Sans', sans-serif;
+    background: #1a1a2e;
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 24px;
+  }
+
+  h1 {
+    font-size: 18px;
+    color: #aaa;
+    letter-spacing: 2px;
+  }
+
+  #phase-card {
+    width: 100%;
+    max-width: 360px;
+    border-radius: 24px;
+    padding: 40px 24px;
+    text-align: center;
+    transition: background 0.6s ease, box-shadow 0.6s ease;
+  }
+
+  #phase-card.fast {
+    background: linear-gradient(135deg, #e63946, #c1121f);
+    box-shadow: 0 0 60px rgba(230, 57, 70, 0.5);
+  }
+
+  #phase-card.slow {
+    background: linear-gradient(135deg, #2196f3, #0d47a1);
+    box-shadow: 0 0 60px rgba(33, 150, 243, 0.4);
+  }
+
+  #phase-card.idle {
+    background: linear-gradient(135deg, #444, #222);
+    box-shadow: none;
+  }
+
+  #phase-emoji {
+    font-size: 72px;
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+
+  #phase-label {
+    font-size: 36px;
+    font-weight: bold;
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+  }
+
+  #phase-sub {
+    font-size: 14px;
+    opacity: 0.8;
+  }
+
+  #timer {
+    font-size: 88px;
+    font-weight: 100;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -2px;
+  }
+
+  #progress-bar {
+    width: 100%;
+    max-width: 360px;
+    height: 8px;
+    background: #333;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  #progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s linear, background 0.6s ease;
+    width: 100%;
+  }
+
+  .fast #progress-fill, #progress-fill.fast { background: #e63946; }
+  .slow #progress-fill, #progress-fill.slow { background: #2196f3; }
+  #progress-fill.idle { background: #555; }
+
+  #stats {
+    display: flex;
+    gap: 32px;
+    font-size: 14px;
+    color: #888;
+  }
+
+  #stats span { text-align: center; }
+  #stats strong { display: block; font-size: 22px; color: #ccc; margin-bottom: 2px; }
+
+  /* 音楽設定エリア */
+  #music-section {
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .music-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #252540;
+    border-radius: 14px;
+    padding: 10px 14px;
+  }
+
+  .music-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .music-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .music-label {
+    font-size: 11px;
+    color: #888;
+    margin-bottom: 2px;
+  }
+
+  .music-name {
+    font-size: 13px;
+    color: #ddd;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .music-btn {
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1px solid #555;
+    background: #333;
+    color: #ccc;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-weight: normal;
+  }
+
+  .music-btn:active { opacity: 0.7; }
+
+  .music-clear {
+    font-size: 16px;
+    background: none;
+    border: none;
+    color: #555;
+    cursor: pointer;
+    padding: 4px 6px;
+    flex-shrink: 0;
+  }
+
+  .music-clear:active { color: #aaa; }
+
+  /* ボリュームスライダー */
+  #volume-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 4px;
+  }
+
+  #volume-row label { font-size: 12px; color: #666; white-space: nowrap; }
+
+  input[type=range] {
+    flex: 1;
+    accent-color: #4caf50;
+    height: 4px;
+  }
+
+  .btn-row { display: flex; gap: 16px; }
+
+  button.main-btn {
+    border: none;
+    border-radius: 50px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 16px 40px;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+
+  button.main-btn:active { transform: scale(0.96); }
+
+  #btn-start {
+    background: #4caf50;
+    color: white;
+    min-width: 160px;
+  }
+
+  #btn-reset {
+    background: #333;
+    color: #aaa;
+    padding: 16px 24px;
+  }
+
+  #next-label {
+    font-size: 13px;
+    color: #666;
+  }
+
+  .pulse {
+    animation: pulse 0.4s ease;
+  }
+
+  @keyframes pulse {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<h1>インターバルウォーキング</h1>
+
+<div id="phase-card" class="idle">
+  <div id="phase-emoji">🚶</div>
+  <div id="phase-label">スタート待ち</div>
+  <div id="phase-sub">3分交互ウォーキング</div>
+</div>
+
+<div id="timer">3:00</div>
+
+<div id="progress-bar">
+  <div id="progress-fill" class="idle"></div>
+</div>
+
+<div id="stats">
+  <span><strong id="lap-count">0</strong>セット完了</span>
+  <span><strong id="total-time">0:00</strong>合計時間</span>
+</div>
+
+<!-- 音楽設定 -->
+<div id="music-section">
+  <div class="music-row">
+    <div class="music-icon">🏃</div>
+    <div class="music-info">
+      <div class="music-label">早歩き用の曲</div>
+      <div class="music-name" id="fast-name">未設定</div>
+    </div>
+    <button class="music-btn" onclick="pickMusic('fast')">選ぶ</button>
+    <button class="music-clear" id="fast-clear" onclick="clearMusic('fast')" style="display:none">✕</button>
+  </div>
+  <div class="music-row">
+    <div class="music-icon">🚶</div>
+    <div class="music-info">
+      <div class="music-label">ゆっくり用の曲</div>
+      <div class="music-name" id="slow-name">未設定</div>
+    </div>
+    <button class="music-btn" onclick="pickMusic('slow')">選ぶ</button>
+    <button class="music-clear" id="slow-clear" onclick="clearMusic('slow')" style="display:none">✕</button>
+  </div>
+  <div id="volume-row">
+    <label>🔊 音量</label>
+    <input type="range" id="volume" min="0" max="1" step="0.05" value="0.8" oninput="setVolume(this.value)">
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="main-btn" id="btn-start" onclick="toggleStart()">スタート</button>
+  <button class="main-btn" id="btn-reset" onclick="reset()">リセット</button>
+</div>
+
+<div id="next-label">次: —</div>
+
+<!-- 隠しファイル入力 -->
+<input type="file" id="file-picker" accept="audio/*" style="display:none" onchange="onFileChosen(event)">
+
+<!-- 音声プレイヤー（2チャンネル） -->
+<audio id="audio-fast" loop preload="none"></audio>
+<audio id="audio-slow" loop preload="none"></audio>
+
+<script>
+const INTERVAL = 3 * 60;
+
+let running = false;
+let phase = 'fast';
+let remaining = INTERVAL;
+let lapCount = 0;
+let totalSeconds = 0;
+let ticker = null;
+let totalTicker = null;
+let pickingFor = null; // 'fast' | 'slow'
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+const audioEls = { fast: document.getElementById('audio-fast'), slow: document.getElementById('audio-slow') };
+const musicUrls = { fast: null, slow: null };
+
+// ---- 音楽管理 ----
+
+function pickMusic(type) {
+  pickingFor = type;
+  document.getElementById('file-picker').click();
+}
+
+function onFileChosen(e) {
+  const file = e.target.files[0];
+  if (!file || !pickingFor) return;
+
+  const type = pickingFor;
+  if (musicUrls[type]) URL.revokeObjectURL(musicUrls[type]);
+
+  musicUrls[type] = URL.createObjectURL(file);
+  audioEls[type].src = musicUrls[type];
+
+  document.getElementById(`${type}-name`).textContent = file.name;
+  document.getElementById(`${type}-clear`).style.display = '';
+
+  e.target.value = '';
+  pickingFor = null;
+}
+
+function clearMusic(type) {
+  audioEls[type].pause();
+  audioEls[type].src = '';
+  if (musicUrls[type]) { URL.revokeObjectURL(musicUrls[type]); musicUrls[type] = null; }
+  document.getElementById(`${type}-name`).textContent = '未設定';
+  document.getElementById(`${type}-clear`).style.display = 'none';
+}
+
+function setVolume(v) {
+  audioEls.fast.volume = v;
+  audioEls.slow.volume = v;
+}
+
+function switchMusic(newPhase) {
+  const old = newPhase === 'fast' ? 'slow' : 'fast';
+  audioEls[old].pause();
+  if (musicUrls[newPhase]) {
+    audioEls[newPhase].currentTime = 0;
+    audioEls[newPhase].play().catch(() => {});
+  }
+}
+
+function pauseAllMusic() {
+  audioEls.fast.pause();
+  audioEls.slow.pause();
+}
+
+// ---- ビープ ----
+
+function beep(type) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const patterns = type === 'fast'
+    ? [{ freq: 880, dur: 0.12, delay: 0 }, { freq: 880, dur: 0.12, delay: 0.18 }]
+    : [{ freq: 440, dur: 0.3, delay: 0 }];
+
+  patterns.forEach(({ freq, dur, delay }) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const t = audioCtx.currentTime + delay;
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  });
+}
+
+// ---- タイマー ----
+
+function countdown() {
+  if (!running) return;
+  remaining--;
+
+  if (remaining <= 0) {
+    lapCount++;
+    document.getElementById('lap-count').textContent = lapCount;
+
+    phase = phase === 'fast' ? 'slow' : 'fast';
+    remaining = INTERVAL;
+    beep(phase);
+    switchMusic(phase);
+    updateUI();
+
+    const card = document.getElementById('phase-card');
+    card.classList.remove('pulse');
+    void card.offsetWidth;
+    card.classList.add('pulse');
+  } else {
+    updateTimer();
+  }
+}
+
+function updateTimer() {
+  const m = Math.floor(remaining / 60);
+  const s = remaining % 60;
+  document.getElementById('timer').textContent = `${m}:${String(s).padStart(2, '0')}`;
+  const pct = (remaining / INTERVAL) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function updateUI() {
+  const card = document.getElementById('phase-card');
+  const fill = document.getElementById('progress-fill');
+
+  card.className = phase;
+  fill.className = phase;
+
+  if (phase === 'fast') {
+    document.getElementById('phase-emoji').textContent = '🏃';
+    document.getElementById('phase-label').textContent = '早歩き！';
+    document.getElementById('phase-sub').textContent = 'テンポよく、しっかり歩く';
+    document.getElementById('next-label').textContent = '次: ゆっくり歩き';
+  } else {
+    document.getElementById('phase-emoji').textContent = '🚶';
+    document.getElementById('phase-label').textContent = 'ゆっくり歩き';
+    document.getElementById('phase-sub').textContent = '息を整えながら、のんびり歩く';
+    document.getElementById('next-label').textContent = '次: 早歩き！';
+  }
+
+  updateTimer();
+}
+
+function toggleStart() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  running = !running;
+  document.getElementById('btn-start').textContent = running ? '一時停止' : '再開';
+
+  if (running) {
+    ticker = setInterval(countdown, 1000);
+    totalTicker = setInterval(() => {
+      totalSeconds++;
+      const m = Math.floor(totalSeconds / 60);
+      const s = totalSeconds % 60;
+      document.getElementById('total-time').textContent = `${m}:${String(s).padStart(2, '0')}`;
+    }, 1000);
+
+    if (lapCount === 0 && remaining === INTERVAL) {
+      document.getElementById('btn-start').textContent = '一時停止';
+      updateUI();
+      beep('fast');
+      switchMusic('fast');
+    } else {
+      // 一時停止からの再開
+      if (musicUrls[phase]) audioEls[phase].play().catch(() => {});
+    }
+  } else {
+    clearInterval(ticker);
+    clearInterval(totalTicker);
+    pauseAllMusic();
+  }
+}
+
+function reset() {
+  running = false;
+  clearInterval(ticker);
+  clearInterval(totalTicker);
+  pauseAllMusic();
+
+  phase = 'fast';
+  remaining = INTERVAL;
+  lapCount = 0;
+  totalSeconds = 0;
+
+  document.getElementById('btn-start').textContent = 'スタート';
+  document.getElementById('lap-count').textContent = '0';
+  document.getElementById('total-time').textContent = '0:00';
+  document.getElementById('next-label').textContent = '次: —';
+  document.getElementById('timer').textContent = '3:00';
+
+  const card = document.getElementById('phase-card');
+  card.className = 'idle';
+  document.getElementById('phase-emoji').textContent = '🚶';
+  document.getElementById('phase-label').textContent = 'スタート待ち';
+  document.getElementById('phase-sub').textContent = '3分交互ウォーキング';
+  document.getElementById('progress-fill').className = 'idle';
+  document.getElementById('progress-fill').style.width = '100%';
+}
+
+// 初期音量
+setVolume(document.getElementById('volume').value);
+</script>
+</body>
+</html>
